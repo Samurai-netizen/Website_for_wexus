@@ -1,0 +1,41 @@
+?   	wexus/backend/cmd/api	[no test files]
+?   	wexus/backend/cmd/loadtest	[no test files]
+?   	wexus/backend/internal/config	[no test files]
+--- PASS: TestValidate_OK (0.00s)
+--- PASS: TestValidate_Errors (0.00s)
+--- PASS: TestNormalize (0.00s)
+--- PASS: TestTransitions (0.00s)
+--- PASS: TestCalcSettingsValidate (0.00s)
+--- PASS: TestValidateStorageKinds (0.00s)
+PASS
+ok  	wexus/backend/internal/domain	0.303s
+--- PASS: TestT01_CreateRequest (0.44s)
+--- PASS: TestT02_NoConsent (0.38s)
+--- PASS: TestT03_InvalidEmail (0.42s)
+--- PASS: TestT04_Duplicate (0.43s)
+--- PASS: TestT26_ConcurrentDuplicates (1.01s)
+--- PASS: TestT11_Honeypot (0.63s)
+--- PASS: TestT12_RateLimit (0.41s)
+--- PASS: TestT07_AdminRequiresSession (0.40s)
+--- PASS: TestT13_LoginLogout (1.00s)
+--- PASS: TestT14_ListFilters (0.68s)
+--- PASS: TestT08_UpdateStatus (0.69s)
+--- PASS: TestT15_BadTransition (0.64s)
+--- PASS: TestT16_CSRF (0.64s)
+--- PASS: TestT09_SQLInjection (0.75s)
+--- PASS: TestT17_Stats (0.72s)
+--- PASS: TestT18_CSV (0.64s)
+--- PASS: TestT19_Delete (0.66s)
+--- PASS: TestT20_Settings (0.66s)
+PASS
+ok  	wexus/backend/internal/httpapi	11.607s
+--- PASS: TestTelegram (0.00s)
+--- PASS: TestTelegramError (0.00s)
+PASS
+ok  	wexus/backend/internal/notify	0.323s
+--- PASS: TestLimiter (0.00s)
+PASS
+ok  	wexus/backend/internal/ratelimit	0.254s
+?   	wexus/backend/internal/service	[no test files]
+?   	wexus/backend/internal/storage	[no test files]
+?   	wexus/backend/migrations	[no test files]

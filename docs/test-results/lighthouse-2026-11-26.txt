@@ -1,0 +1,13 @@
+Lighthouse 12.8.2, 26.11.2026, Google Chrome headless, MacBook (Apple Silicon). Публичная страница, продакшн-сборка в Docker (nginx).
+
+ДО доработки (сборка без пререндера, порт 8081), мобильный профиль:
+  прогон 1 | performance 78, accessibility 100, best-practices 96, seo 100 | FCP 3.9 s, LCP 4.1 s, TBT 10 ms, CLS 0
+  прогон 2 | performance 82, accessibility 100, best-practices 100, seo 100 | FCP 3.5 s, LCP 3.6 s, TBT 0 ms, CLS 0.012
+  прогон 3 | performance 84, accessibility 100, best-practices 100, seo 100 | FCP 3.4 s, LCP 3.5 s, TBT 0 ms, CLS 0.012
+  прогон 4 | performance 84, accessibility 100, best-practices 100, seo 100 | FCP 3.4 s, LCP 3.5 s, TBT 0 ms, CLS 0.012
+  прогон 5 | performance 84, accessibility 100, best-practices 100, seo 100 | FCP 3.4 s, LCP 3.5 s, TBT 0 ms, CLS 0.012
+
+ПОСЛЕ: пререндер + загрузка приложения после первой отрисовки + шрифты только latin/cyrillic, мобильный профиль:
+  прогон 1 | performance 90, accessibility 100, best-practices 100, seo 100 | FCP 1.8 s, LCP 3.3 s, TBT 110 ms, CLS 0.012
+  прогон 2 | performance 88, accessibility 100, best-practices 100, seo 100 | FCP 2.0 s, LCP 3.4 s, TBT 170 ms, CLS 0.012
+  прогон 3 | performance 88, accessibility 100, best-practices 100, seo 100 | FCP 2.4 s, LCP 3.5 s, TBT 90 ms, CLS 0.012

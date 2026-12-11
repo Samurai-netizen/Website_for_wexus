@@ -1,0 +1,336 @@
+openapi: 3.0.3
+info:
+  title: WEXUS Platform API
+  version: 1.0.0
+  description: |
+    API веб-платформы сбора и обработки заявок на тестирование прототипа WEXUS.
+    Все ответы — JSON в UTF-8. Ошибки возвращаются в едином формате `Error`.
+    Методы `/api/admin/*` требуют сессии (cookie `wexus_session`);
+    изменяющие методы дополнительно требуют заголовок `X-CSRF-Token`.
+servers:
+  - url: http://localhost:8081
+    description: локальный запуск через docker compose
+
+tags:
+  - name: public
+    description: Публичный сайт
+  - name: auth
+    description: Вход администратора
+  - name: admin
+    description: Админ-панель
+
+paths:
+  /api/health:
+    get:
+      tags: [public]
+      summary: Проверка готовности (API и БД)
+      responses:
+        '200': { description: Работает, content: { application/json: { example: { status: ok } } } }
+        '503': { description: БД недоступна, content: { application/json: { example: { status: db_unavailable } } } }
+
+  /api/public/config:
+    get:
+      tags: [public]
+      summary: Настройки публичного сайта (FR-05)
+      description: Значения калькулятора, поддерживаемые накопители, характеристики, справочник сценариев, версия текста согласия.
+      responses:
+        '200':
+          description: OK
+          content: { application/json: { schema: { $ref: '#/components/schemas/PublicConfig' } } }
+
+  /api/requests:
+    post:
+      tags: [public]
+      summary: Отправить заявку на тест прототипа (FR-01, FR-02, FR-03)
+      description: |
+        Лимит — 5 запросов в минуту с одного IP. Повторная заявка с того же e-mail за 24 часа
+        не создаёт новую запись (ответ 200, `status: duplicate`). Если заполнено скрытое поле
+        `website`, ответ такой же, как при успехе, но запись не создаётся.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateRequest' }
+            example:
+              name: Анна
+              email: anna@example.ru
+              segment: media
+              comment: Проверить просмотр отснятого без сети
+              consent: true
+              consentVersion: 2026-11-v2
+              utmSource: ''
+              website: ''
+      responses:
+        '201':
+          description: Заявка сохранена
+          content: { application/json: { example: { status: created, id: 42, message: Заявка принята. Ответим на указанный e-mail. } } }
+        '200':
+          description: Заявка с этим e-mail уже есть
+          content: { application/json: { example: { status: duplicate, message: Заявка с этим e-mail уже есть, мы её видим. Повторно отправлять не нужно. } } }
+        '400': { $ref: '#/components/responses/BadJSON' }
+        '415': { description: Тело не application/json, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { $ref: '#/components/responses/Validation' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/auth/login:
+    post:
+      tags: [auth]
+      summary: Вход администратора (FR-06)
+      description: Лимит — 10 попыток за 5 минут с IP. Ставит HttpOnly-cookie `wexus_session` (SameSite=Strict).
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [email, password], properties: { email: { type: string }, password: { type: string } } } } }
+      responses:
+        '200': { description: Вход выполнен, content: { application/json: { schema: { $ref: '#/components/schemas/Me' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/auth/logout:
+    post:
+      tags: [auth]
+      summary: Выход (сессия удаляется в БД, cookie стирается)
+      responses:
+        '204': { description: Готово }
+
+  /api/auth/me:
+    get:
+      tags: [auth]
+      summary: Текущий администратор и CSRF-токен
+      security: [{ session: [] }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Me' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/admin/requests:
+    get:
+      tags: [admin]
+      summary: Список заявок (FR-07)
+      security: [{ session: [] }]
+      parameters:
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/Status' } }
+        - { name: segment, in: query, schema: { type: string }, description: код сценария }
+        - { name: q, in: query, schema: { type: string, maxLength: 100 }, description: поиск по имени и e-mail без учёта регистра }
+        - { name: sort, in: query, schema: { type: string, enum: [-created_at, created_at, name, -name, status], default: -created_at } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        '200':
+          description: Страница заявок
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Request' } }
+                  total: { type: integer }
+                  page: { type: integer }
+                  perPage: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/Validation' }
+
+  /api/admin/requests.csv:
+    get:
+      tags: [admin]
+      summary: Выгрузка заявок в CSV (FR-10)
+      description: UTF-8 с BOM, разделитель «;». Принимает те же фильтры, что и список. Значения, начинающиеся с = + - @, экранируются апострофом.
+      security: [{ session: [] }]
+      responses:
+        '200': { description: Файл, content: { text/csv: {} } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/admin/requests/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [admin]
+      summary: Карточка заявки с журналом
+      security: [{ session: [] }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/RequestDetail' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [admin]
+      summary: Сменить статус и/или заметку (FR-08)
+      description: Допустимые переходы — см. диаграмму состояний в docs/architecture.md. Смена статуса пишется в журнал.
+      security: [{ session: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { status: { $ref: '#/components/schemas/Status' }, note: { type: string, maxLength: 2000 } } }
+            example: { status: contacted, note: Написали на почту }
+      responses:
+        '200': { description: Обновлённая карточка, content: { application/json: { schema: { $ref: '#/components/schemas/RequestDetail' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/CSRF' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: Переход статуса не разрешён, content: { application/json: { example: { error: bad_transition, message: Из статуса «Связались» нельзя перейти в «Новая» } } } }
+        '422': { $ref: '#/components/responses/Validation' }
+    delete:
+      tags: [admin]
+      summary: Удалить заявку — отзыв согласия (FR-12)
+      description: Удаление необратимо. В audit_log остаётся факт удаления без персональных данных.
+      security: [{ session: [], csrf: [] }]
+      responses:
+        '204': { description: Удалено }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/CSRF' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/admin/stats:
+    get:
+      tags: [admin]
+      summary: Статистика (FR-09)
+      security: [{ session: [] }]
+      parameters:
+        - { name: days, in: query, schema: { type: integer, minimum: 1, maximum: 365, default: 30 } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Stats' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/admin/settings:
+    get:
+      tags: [admin]
+      summary: Настройки сайта
+      security: [{ session: [] }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/SiteSettings' } } } }
+    put:
+      tags: [admin]
+      summary: Сохранить настройки сайта (FR-05)
+      security: [{ session: [], csrf: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SiteSettings' } } }
+      responses:
+        '200': { description: Сохранено, content: { application/json: { schema: { $ref: '#/components/schemas/SiteSettings' } } } }
+        '403': { $ref: '#/components/responses/CSRF' }
+        '422': { $ref: '#/components/responses/Validation' }
+
+components:
+  securitySchemes:
+    session: { type: apiKey, in: cookie, name: wexus_session }
+    csrf: { type: apiKey, in: header, name: X-CSRF-Token }
+
+  responses:
+    BadJSON: { description: Некорректный JSON или неизвестное поле, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    Validation:
+      description: Ошибки по полям
+      content:
+        application/json:
+          example: { error: validation, message: Проверь поля формы, fields: { email: 'Проверь формат e-mail: name@example.ru', consent: Нужно согласие на обработку персональных данных } }
+    RateLimited:
+      description: Превышен лимит запросов; заголовок Retry-After — через сколько секунд повторить
+      content: { application/json: { example: { error: rate_limited, message: Слишком много запросов. Попробуй через минуту } } }
+    Unauthorized: { description: Нет действующей сессии, content: { application/json: { example: { error: unauthorized, message: Нужно войти в админ-панель } } } }
+    CSRF: { description: Нет или неверный CSRF-токен, content: { application/json: { example: { error: csrf, message: Неверный CSRF-токен, обнови страницу } } } }
+    NotFound: { description: Не найдено, content: { application/json: { example: { error: not_found, message: Заявка не найдена } } } }
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        error: { type: string }
+        message: { type: string }
+        fields: { type: object, additionalProperties: { type: string } }
+    Status:
+      type: string
+      enum: [new, contacted, invited, rejected, archived]
+    CreateRequest:
+      type: object
+      required: [name, email, consent]
+      additionalProperties: false
+      properties:
+        name: { type: string, maxLength: 80 }
+        email: { type: string, maxLength: 120, format: email }
+        segment: { type: string, description: код из справочника сценариев или пусто }
+        comment: { type: string, maxLength: 1000 }
+        consent: { type: boolean, description: должно быть true }
+        consentVersion: { type: string }
+        utmSource: { type: string, maxLength: 100 }
+        website: { type: string, description: поле-ловушка, должно быть пустым }
+    Request:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        email: { type: string }
+        segment: { type: string, nullable: true }
+        segmentTitle: { type: string, nullable: true }
+        comment: { type: string }
+        status: { $ref: '#/components/schemas/Status' }
+        adminNote: { type: string }
+        consentAt: { type: string, format: date-time }
+        consentVersion: { type: string }
+        utmSource: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    RequestDetail:
+      type: object
+      properties:
+        request: { $ref: '#/components/schemas/Request' }
+        log:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              fromStatus: { allOf: [{ $ref: '#/components/schemas/Status' }], nullable: true }
+              toStatus: { $ref: '#/components/schemas/Status' }
+              note: { type: string }
+              changedBy: { type: string, nullable: true }
+              changedAt: { type: string, format: date-time }
+        nextStatuses: { type: array, items: { $ref: '#/components/schemas/Status' } }
+    Me:
+      type: object
+      properties:
+        email: { type: string }
+        csrfToken: { type: string }
+        expiresAt: { type: string, format: date-time }
+    CalcSettings:
+      type: object
+      properties:
+        defaultFee: { type: integer }
+        feeStep: { type: integer }
+        defaultPrice: { type: integer }
+        priceStep: { type: integer }
+        terms: { type: array, items: { type: integer } }
+        defaultTerm: { type: integer }
+        maxTermYears: { type: integer }
+    StorageKind:
+      type: object
+      description: Накопитель, который можно подключить к WEXUS. Тип выбирает рисунок на чертеже сайта.
+      required: [code, label]
+      properties:
+        code: { type: string, enum: [flash, ssd, hdd, phone] }
+        label: { type: string, maxLength: 24 }
+        connection: { type: string, maxLength: 160, description: Как подключается }
+        note: { type: string, maxLength: 200, description: Чем удобен и что учесть }
+    Spec:
+      type: object
+      properties:
+        label: { type: string }
+        value: { type: string }
+        preliminary: { type: boolean }
+    PublicConfig:
+      type: object
+      properties:
+        calc: { $ref: '#/components/schemas/CalcSettings' }
+        storageKinds: { type: array, minItems: 1, maxItems: 4, items: { $ref: '#/components/schemas/StorageKind' } }
+        specs: { type: array, items: { $ref: '#/components/schemas/Spec' } }
+        segments: { type: array, items: { type: object, properties: { code: { type: string }, title: { type: string } } } }
+        consentVersion: { type: string }
+    SiteSettings:
+      type: object
+      properties:
+        calc: { $ref: '#/components/schemas/CalcSettings' }
+        storageKinds: { type: array, minItems: 1, maxItems: 4, items: { $ref: '#/components/schemas/StorageKind' } }
+        specs: { type: array, items: { $ref: '#/components/schemas/Spec' } }
+    Stats:
+      type: object
+      properties:
+        total: { type: integer }
+        byStatus: { type: object, additionalProperties: { type: integer } }
+        bySegment: { type: array, items: { type: object, properties: { code: { type: string, nullable: true }, title: { type: string }, count: { type: integer } } } }
+        byDay: { type: array, items: { type: object, properties: { day: { type: string, format: date }, count: { type: integer } } } }

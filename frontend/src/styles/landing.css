@@ -1,0 +1,1083 @@
+/* Стили публичного сайта перенесены из прототипа wexus_landing-7.html без изменений.
+   Шрифты подключаются локально через @fontsource (src/main.ts), без запросов к Google Fonts. */
+/* ============================================================
+   ДИЗАЙН-ТОКЕНЫ
+   Все цвета и отступы правятся здесь и нигде больше.
+   Шкала отступов повторяет логику брендборда (2.5/4/5/9 мм → 8/12/20/32/56/96 px).
+   ============================================================ */
+:root{
+  /* палитра брендборда. Тёмные фоны подняты: ниже L*10 экран в освещённой
+     комнате перестаёт их различать и страница выглядит тускло-серой. */
+  --ink:#222847;        /* Nexus Ink — приподнятая тёмная поверхность: карточки, модальное окно */
+  --graphite:#12162B;   /* Graphite — текст и линии на светлом (L*8) */
+  --cyan:#00C2B8;       /* Signal Cyan — индикаторы и одна кнопка */
+  --cyan-deep:#009189;  /* тот же тон, приглушён для светлых поверхностей */
+  --quartz:#EAE8DF;     /* Quartz — светлый фон / текст на тёмном (на линии тона Paper) */
+  --quartz-rgb:234,232,223;
+  --paper:#F2F1EC;      /* Paper — фон светлых экранов */
+  --deep:#161A31;       /* Deep Field — самый тёмный фон (L*10, на одной линии цветности с Ink) */
+  --deep-rgb:22,26,49;
+
+  /* шкала отступов: других значений в файле нет */
+  --s1:8px; --s2:12px; --s3:20px; --s4:32px; --s5:56px; --s6:96px;
+
+  /* единый радиус: кнопки, панели и корпус устройства говорят на одном языке */
+  --r:12px;
+
+  /* такт сигнала первого экрана: период волны, кривая, длительность появления
+     и три уровня — внутренний, средний, внешний. Отсюда его берут и индикатор,
+     и значок на корпусе, и дуги за ним, поэтому они не расходятся. */
+  --sig-t:2.9s;
+  --sig-e:cubic-bezier(.4,0,.3,1);
+  --sig-in:1.05s;
+  --sig-1:2.60s; --sig-2:2.85s; --sig-3:3.10s;
+
+  --padX: clamp(20px, 5vw, 80px);
+  --padY: clamp(28px, 4.5vh, 60px);
+  --maxw: 1300px;
+}
+
+html{color-scheme:dark light;}
+*{box-sizing:border-box;}
+[hidden]{display:none !important;}
+html{-webkit-text-size-adjust:100%;}
+body{
+  margin:0;
+  font-family:'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+  font-size:16px;
+  color:var(--graphite);
+  background:var(--paper);
+}
+
+/* ============================================================
+   ЛЕНТА ЭКРАНОВ
+   Нативный CSS scroll-snap вместо JS-перехвата колеса: страница
+   остаётся обычной прокруткой, snap только подтягивает экран к краю.
+   proximity, а не mandatory — чтобы длинный текст на маленьком экране
+   не «дрался» с читателем.
+   ============================================================ */
+.deck{
+  height:100vh;               /* запасной вариант для старых движков */
+  height:100svh;              /* svh: не обрезается адресной строкой на iOS */
+  overflow-y:auto;
+  scroll-snap-type:y proximity;
+  scroll-behavior:smooth;
+}
+.screen{
+  min-height:100%;
+  scroll-snap-align:start;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  padding:var(--padY) var(--padX);
+  position:relative;
+  overflow:hidden;
+}
+.wrap{width:100%;max-width:var(--maxw);margin:0 auto;position:relative;z-index:1;}
+
+/* Темы экранов. Светлая и тёмная палитры не смешиваются внутри блока:
+   переменные --fg / --fg-dim / --hair / --panel переключаются целиком. */
+.screen--deep{
+  --fg:var(--quartz);
+  --fg-rgb:var(--quartz-rgb);        /* тот же цвет для rgba() внутри графика */
+  --fg-dim:rgba(var(--quartz-rgb),0.70);
+  --hair:rgba(var(--quartz-rgb),0.20);
+  --panel:rgba(var(--quartz-rgb),0.05);
+  --accent:var(--cyan);
+  --accent-rgb:0,194,184;
+  --board:var(--ink);                /* панель прибора приподнята над фоном */
+  --pill-bg:#103B38;               /* на линии акцента, а не между навигатором и бирюзой */
+  --wash-lo:0.03; --wash-hi:0.22; --sub-a:0.80;
+  color:var(--fg);
+}
+.screen--deep{background:var(--deep);}
+.screen--paper, .screen--quartz{
+  --fg:var(--graphite);
+  --fg-rgb:18,22,43;
+  --fg-dim:rgba(18,22,43,0.76);
+  --hair:rgba(18,22,43,0.15);
+  --panel:rgba(18,22,43,0.035);
+  --accent:var(--cyan-deep);         /* на светлом бирюза берётся глубже: 3.15:1 вместо 1.81:1 */
+  --accent-rgb:0,145,137;
+  --board:#FCFBF7;                   /* та же панель, но приподнятая над фоном */
+  --pill-bg:#DDEEEC;
+  --wash-lo:0.07; --wash-hi:0.30; --sub-a:0.62;
+  color:var(--fg);
+}
+.screen--paper{background:var(--paper);}
+.screen--quartz{background:var(--quartz);}
+
+/* Nodal grid — фирменный графический язык как фон, не как визуал.
+   Видимость подобрана так, чтобы сетка читалась и на приглушённом экране. */
+.screen--deep::before{
+  content:"";
+  position:absolute; inset:0;
+  background-image:radial-gradient(circle at 1.1px 1.1px, rgba(var(--quartz-rgb),0.10) 1.1px, transparent 0);
+  background-size:44px 44px;
+  pointer-events:none;
+}
+
+/* ============================================================
+   ТИПОГРАФИКА
+   ============================================================ */
+h1,h2,h3{font-family:'Space Grotesk', sans-serif;font-weight:600;margin:0;letter-spacing:-0.02em;}
+.h-display{font-size:clamp(34px, 5.4vw, 68px);line-height:1.03;}
+.h-screen{font-size:clamp(25px, 3.2vw, 42px);line-height:1.09;max-width:22ch;}
+.lede{font-size:clamp(15.5px, 1.25vw, 18px);line-height:1.55;color:var(--fg-dim);max-width:54ch;margin:0;}
+.note{font-size:13.5px;line-height:1.5;color:var(--fg-dim);margin:0;}
+p{margin:0;}
+
+/* IBM Plex Mono — только настоящие данные: модель, габариты, hex, спецификации */
+.mono{font-family:'IBM Plex Mono', monospace;font-size:12.5px;line-height:1.5;color:var(--fg-dim);}
+
+/* ============================================================
+   КНОПКИ И ССЫЛКИ
+   Одно действие на странице — одна cyan-кнопка. Повторяется в первом
+   и последнем экране, больше нигде.
+   ============================================================ */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-height:48px;padding:0 var(--s4);
+  border:none;border-radius:var(--r);
+  background:var(--cyan);color:var(--deep);
+  font-family:'IBM Plex Sans', sans-serif;font-size:16px;font-weight:600;
+  text-decoration:none;cursor:pointer;
+}
+.btn{transition:background-color .2s ease, transform .14s ease, box-shadow .3s ease;}
+.btn:hover{background:#00D9CD;box-shadow:0 0 0 6px rgba(0,194,184,0.16);}
+.btn:active{transform:scale(0.985);box-shadow:0 0 0 2px rgba(0,194,184,0.22);}
+.link-quiet{
+  display:inline-block;width:fit-content;
+  background:none;border:none;border-bottom:1px solid var(--hair);
+  font-family:'IBM Plex Sans', sans-serif;font-size:15px;color:var(--fg);
+  text-decoration:none;padding:4px 0 6px;cursor:pointer;
+  transition:border-color .2s ease;
+}
+.link-quiet:hover{border-bottom-color:var(--cyan);}
+a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visible{
+  outline:2px solid var(--cyan);outline-offset:3px;
+}
+
+/* Скрыто визуально, доступно скринридеру */
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;}
+
+/* Ссылка для клавиатуры: пропустить оформление первого экрана */
+.skip{
+  position:absolute;left:-9999px;top:0;z-index:60;
+  background:var(--cyan);color:var(--deep);padding:var(--s2) var(--s3);border-radius:var(--r);
+}
+.skip:focus{left:var(--s3);top:var(--s3);}
+
+/* ============================================================
+   НАВИГАЦИОННАЯ РЕЙКА (справа)
+   Не меню — индикатор положения. Пять узлов на одной линии: это
+   тот же nodal-язык, что у знака. Активный узел горит cyan —
+   «индикатор соединения».
+   ============================================================ */
+.rail{
+  position:fixed;right:16px;top:50%;transform:translateY(-50%);
+  z-index:50;display:flex;flex-direction:column;gap:var(--s3);
+  padding:var(--s3) var(--s2);
+}
+.rail::before{
+  content:"";position:absolute;left:50%;top:var(--s3);bottom:var(--s3);
+  width:1px;background:currentColor;opacity:0.25;
+}
+.rail a{
+  position:relative;display:flex;align-items:center;justify-content:flex-end;
+  text-decoration:none;color:inherit;
+}
+.rail__dot{
+  width:9px;height:9px;border-radius:50%;
+  border:1px solid currentColor;background:transparent;
+  position:relative;z-index:1;flex-shrink:0;
+}
+/* подпись выведена из потока: ширина рейки = точка, поэтому она не давит
+   на контент. Появляется только при наведении или фокусе — как подсказка */
+.rail__label{
+  position:absolute;right:calc(100% + 8px);top:50%;transform:translateY(-50%);
+  font-size:12px;line-height:1;white-space:nowrap;
+  padding:5px 9px;border-radius:var(--r);
+  opacity:0;pointer-events:none;transition:opacity .15s linear;
+}
+.rail[data-theme="dark"] .rail__label{background:rgba(var(--deep-rgb),0.92);}
+.rail[data-theme="light"] .rail__label{background:rgba(242,241,236,0.94);}
+.rail a:hover .rail__label, .rail a:focus-visible .rail__label{opacity:1;}
+.rail a[aria-current="true"] .rail__dot{background:var(--cyan);border-color:var(--cyan);}
+.rail[data-theme="light"] a[aria-current="true"] .rail__dot{background:var(--cyan-deep);border-color:var(--cyan-deep);}
+/* цвет рейки подстраивается под текущий экран */
+.rail[data-theme="dark"]{color:var(--quartz);}
+.rail[data-theme="light"]{color:var(--graphite);}
+
+/* Полоса прогресса — то же самое для узкого экрана, где рейка не помещается */
+.progress{position:fixed;top:0;left:0;right:0;height:2px;z-index:50;display:none;}
+.progress span{display:block;height:100%;width:0;background:var(--cyan);}
+
+/* ============================================================
+   ЛИПКАЯ МИНИ-ШАПКА
+   Появляется после первого экрана: на длинной странице действие
+   должно быть в руке всегда, а не только в начале и в конце.
+   На мобильном уезжает вниз — в зону большого пальца.
+   ============================================================ */
+.bar{
+  position:fixed;top:0;left:0;right:0;z-index:55;
+  display:flex;align-items:center;justify-content:space-between;gap:var(--s3);
+  padding:var(--s2) var(--padX);
+  transform:translateY(-100%);visibility:hidden;
+  transition:transform .28s ease, visibility 0s linear .28s;
+  backdrop-filter:blur(10px);
+}
+.bar.is-on{transform:none;visibility:visible;transition:transform .28s ease, visibility 0s;}
+.bar[data-theme="dark"]{background:rgba(var(--deep-rgb),0.84);color:var(--quartz);border-bottom:1px solid rgba(var(--quartz-rgb),0.14);}
+.bar[data-theme="light"]{background:rgba(242,241,236,0.88);color:var(--graphite);border-bottom:1px solid rgba(18,22,43,0.12);}
+.bar__brand{
+  display:flex;align-items:center;gap:var(--s2);color:inherit;text-decoration:none;
+  font-family:'Space Grotesk', sans-serif;font-weight:600;font-size:17px;letter-spacing:-0.015em;
+}
+.bar__brand svg{width:20px;height:17px;}
+.btn--sm{min-height:38px;padding:0 var(--s3);font-size:14px;}
+
+/* ============================================================
+   ЭКРАН 1 — HERO
+   ============================================================ */
+.hero{display:grid;grid-template-columns:minmax(0,1.14fr) minmax(0,0.86fr);gap:var(--s6);align-items:center;}
+/* верхняя и нижняя полосы первого экрана: знак и подсказка стоят по кромкам,
+   а основной блок остаётся отцентрованным по оставшейся высоте */
+#hero{position:relative;}
+.hero__top{position:absolute;left:0;right:0;top:var(--padY);padding:0 var(--padX);z-index:2;}
+.hero__bottom{position:absolute;left:0;right:0;bottom:var(--padY);padding:0 var(--padX);z-index:2;}
+.hero__mark{display:flex;align-items:center;gap:var(--s3);}
+.hero__mark svg{width:30px;height:26px;flex-shrink:0;}
+.hero__wordmark{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:26px;letter-spacing:-0.015em;line-height:1;}
+.hero h1{margin-bottom:var(--s4);}
+.hero__lede{margin-bottom:var(--s5);}
+.hero__actions{display:flex;align-items:center;gap:var(--s4);flex-wrap:wrap;}
+.hero__device{position:relative;max-width:460px;margin-left:auto;width:100%;}
+.hero__device svg{width:100%;height:auto;display:block;}
+.hero__device .mono{margin-top:var(--s3);}
+/* мягкое свечение под устройством — тот же cyan, что у индикатора */
+.hero__glow{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:78%;aspect-ratio:1/1;border-radius:50%;
+  background:radial-gradient(circle, rgba(0,194,184,0.16) 0%, rgba(0,194,184,0) 68%);
+  pointer-events:none;
+}
+/* подсказка продолжения: экран не должен выглядеть законченной страницей */
+.hero__next{
+  display:flex;align-items:center;gap:var(--s2);
+  margin-top:var(--s5);font-size:13px;color:var(--fg-dim);
+}
+.hero__next i{display:block;width:28px;height:1px;background:currentColor;opacity:0.5;}
+.hero__status{margin-top:var(--s3);}
+/* базовое состояние дуг сигнала: спрятаны до старта анимации */
+.sig path{stroke-dasharray:130;stroke-dashoffset:130;}
+
+/* ============================================================
+   ЭКРАН 2 — ПРОБЛЕМА
+   ============================================================ */
+.problem{display:grid;grid-template-columns:minmax(0,0.88fr) minmax(0,1.05fr);gap:var(--s6);align-items:center;}
+.problem__scheme{order:-1;}   /* схема слева: соседние экраны не должны строиться одинаково */
+.problem h2{margin-bottom:var(--s3);}
+.facts{margin:var(--s5) 0 0;padding:0;list-style:none;display:grid;gap:var(--s3);max-width:52ch;}
+.facts li{display:grid;grid-template-columns:auto 1fr;gap:var(--s3);align-items:start;font-size:15.5px;line-height:1.5;color:var(--fg-dim);}
+.facts b{color:var(--fg);font-weight:500;}
+.facts i{
+  display:block;width:7px;height:7px;border-radius:50%;
+  background:var(--fg);opacity:0.45;margin-top:7px;
+}
+.problem__scheme svg{width:100%;height:auto;display:block;}
+/* нижняя лента: чья это проблема. Не карточки — строки с узловыми маркерами */
+.segments{
+  display:grid;grid-template-columns:repeat(4,1fr);gap:var(--s4);
+  margin-top:var(--s5);padding-top:var(--s4);border-top:1px solid var(--hair);
+}
+.segments div{font-size:14px;line-height:1.45;color:var(--fg-dim);}
+.segments b{
+  display:block;font-weight:500;color:var(--fg);margin-bottom:6px;
+  font-family:'Space Grotesk',sans-serif;font-size:15px;
+}
+
+/* ============================================================
+   ЭКРАН 3 — ДВА РЕЖИМА
+   ============================================================ */
+.modes{display:grid;grid-template-columns:minmax(0,0.86fr) minmax(0,1.14fr);gap:var(--s6);align-items:center;}
+.modes h2{margin-bottom:var(--s3);}
+.switch{position:relative;display:flex;gap:var(--s2);margin:var(--s5) 0 var(--s4);}
+.switch__marker{
+  position:absolute;top:0;left:0;width:0;height:0;
+  border-radius:var(--r);background:rgba(0,194,184,0.09);
+  box-shadow:inset 0 0 0 1px var(--cyan);
+  transition:transform .44s cubic-bezier(.22,1,.36,1), width .28s ease, height .28s ease;
+  pointer-events:none;
+}
+.switch button{
+  flex:1;min-height:48px;padding:0 var(--s3);
+  font-family:'IBM Plex Sans',sans-serif;font-size:15px;font-weight:500;
+  color:var(--fg-dim);background:transparent;
+  border:1px solid var(--hair);border-radius:var(--r);cursor:pointer;
+}
+.switch button{position:relative;z-index:1;transition:border-color .2s ease, color .2s ease;}
+.switch button:hover{color:var(--fg);border-color:var(--fg-dim);}
+.switch button:active{transform:scale(0.99);}
+.switch button[aria-selected="true"]{color:var(--fg);border-color:transparent;}
+.mode-text{min-height:5.5em;}
+.mode-text > div{display:none;}
+.mode-text > div.is-on{display:block;}
+.modes__scheme svg{width:100%;height:auto;display:block;}
+.modes .note{margin-top:var(--s3);}
+/* переключение состояний схемы — через класс на обёртке */
+.scheme [data-mode="local"], .scheme [data-mode="solo"]{display:none;}
+.scheme.is-local [data-mode="local"]{display:block;}
+.scheme.is-solo [data-mode="solo"]{display:block;}
+
+/* последовательность из трёх шагов — здесь нумерация оправдана,
+   это действительно порядок действий, а не список преимуществ */
+.steps{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s3);
+  margin-top:var(--s4);padding-top:var(--s3);border-top:1px solid var(--hair);
+}
+.steps div{display:grid;grid-template-columns:auto 1fr;gap:var(--s2);font-size:13.5px;line-height:1.45;color:var(--fg-dim);}
+.steps b{font-family:'IBM Plex Mono', monospace;font-weight:500;color:var(--fg);}
+
+/* ============================================================
+   ДВИЖЕНИЕ
+   Все анимации — из фирменного языка: сигнал, соединение, черчение.
+   Ни одна не длиннее 0.7 с, ни одна не смещает layout.
+   ============================================================ */
+@keyframes sig-draw{ from{ stroke-dashoffset:130; opacity:0; } to{ stroke-dashoffset:0; opacity:var(--lo); } }
+/* значок на корпусе появляется так же, только чертить в нём нечего */
+@keyframes sig-in{ from{ opacity:0; } to{ opacity:var(--lo); } }
+/* волна расходится наружу: дуги вспыхивают по очереди, а не мигают вместе */
+@keyframes sig-wave{
+  0%   { opacity:var(--lo); stroke-width:var(--w); }
+  18%  { opacity:var(--hi); stroke-width:calc(var(--w) * 1.5); }
+  60%  { opacity:var(--lo); stroke-width:var(--w); }
+  100% { opacity:var(--lo); stroke-width:var(--w); }
+}
+@keyframes led-blink{
+  0%   { opacity:var(--idle,.34); transform:scale(1); }
+  18%  { opacity:1; transform:scale(1.85); }
+  46%  { opacity:1; transform:scale(1.2); }
+  100% { opacity:var(--idle,.34); transform:scale(1); }
+}
+@keyframes led-breathe{ 0%,100%{ opacity:.55; transform:scale(.82);} 50%{ opacity:1; transform:scale(1);} }
+@keyframes cl-ping{ 0%{opacity:0;transform:scale(.3);} 30%{opacity:1;transform:scale(1.25);} 100%{opacity:.4;transform:scale(1);} }
+@keyframes bp-rise{ from{opacity:0;transform:translateY(10px);} to{opacity:1;transform:none;} }
+@keyframes bp-line{ from{stroke-dashoffset:var(--len,140);} to{stroke-dashoffset:0;} }
+@keyframes bp-fade{ from{opacity:0;transform:translateX(var(--dx,-8px));} to{opacity:1;transform:none;} }
+@keyframes halo{ 0%{opacity:.6;transform:scale(1);} 100%{opacity:0;transform:scale(3.2);} }
+
+/* Один такт на весь первый экран (значения — в токенах наверху): появление
+   заканчивается ровно тогда, когда начинается волна, поэтому первый показ
+   не выбивается из ритма, а дальше всё идёт одним периодом. */
+/* сигнал в первом экране: сначала прочерчивается, затем расходится волной наружу */
+.sig path{opacity:0;}
+.sig path{
+  animation:
+    sig-draw var(--sig-in) cubic-bezier(.33,0,.2,1) forwards,
+    sig-wave var(--sig-t) var(--sig-e) infinite;
+}
+.sig path:nth-of-type(1){--hi:1;   --lo:.10; --w:1.1; animation-delay:calc(var(--sig-1) - var(--sig-in)), var(--sig-1);}
+.sig path:nth-of-type(2){--hi:.78; --lo:.07; --w:1;   animation-delay:calc(var(--sig-2) - var(--sig-in)), var(--sig-2);}
+.sig path:nth-of-type(3){--hi:.52; --lo:.05; --w:.9;  animation-delay:calc(var(--sig-3) - var(--sig-in)), var(--sig-3);}
+
+/* значок на корпусе: те же keyframes, период и задержки — точка и дуги
+   появляются и вспыхивают вместе с дугами своего уровня за корпусом */
+.hero-wifi > *{
+  opacity:0;
+  animation:
+    sig-in var(--sig-in) cubic-bezier(.33,0,.2,1) forwards,
+    sig-wave var(--sig-t) var(--sig-e) infinite;
+}
+.hero-wifi .wf1{--hi:.95; --lo:.34; --w:.8; animation-delay:calc(var(--sig-1) - var(--sig-in)), var(--sig-1);}
+.hero-wifi .wf2{--hi:.8;  --lo:.26; --w:.8; animation-delay:calc(var(--sig-2) - var(--sig-in)), var(--sig-2);}
+.hero-wifi .wf3{--hi:.65; --lo:.2;  --w:.8; animation-delay:calc(var(--sig-3) - var(--sig-in)), var(--sig-3);}
+
+/* индикатор на корпусе дышит в такт расходящейся волне */
+@keyframes hero-led{ 0%{opacity:.5;} 18%{opacity:1;} 60%{opacity:.5;} 100%{opacity:.5;} }
+@keyframes hero-halo{ 0%{opacity:.25;transform:scale(.9);} 18%{opacity:.75;transform:scale(1.18);} 60%{opacity:.25;transform:scale(.9);} 100%{opacity:.25;transform:scale(.9);} }
+.hero__device .led-core{animation:hero-led var(--sig-t) var(--sig-e) var(--sig-1) infinite both;}
+.hero__device .led-halo{transform-box:fill-box;transform-origin:center;animation:hero-halo var(--sig-t) var(--sig-e) var(--sig-1) infinite both;}
+
+/* диоды узлов: тускло горят в покое и вспыхивают, когда пакет уходит или приходит */
+.node-led{transform-box:fill-box;transform-origin:center;opacity:var(--idle,.34);}
+.node-led.is-blink{animation:led-blink .72s cubic-bezier(.22,1,.36,1);}
+/* «пакеты»: положение, размер и прозрачность считает скрипт */
+.pkt{opacity:0;pointer-events:none;stroke:none;}
+/* связи появляются не при загрузке страницы, а когда экран открылся */
+.scheme:not(.is-live) g[stroke-dasharray] > path{opacity:0;}
+
+/* чертёж собирается при первом появлении: корпус, затем выноски, затем подписи */
+.blueprint .bp-body, .blueprint .bp-side, .blueprint .bp-ant, .blueprint .bp-engrave,
+.blueprint .bp-batt, .blueprint .bp-led, .blueprint .bp-glow{transform-box:fill-box;transform-origin:center;}
+.blueprint.is-in .bp-body{animation:bp-rise .62s cubic-bezier(.22,1,.36,1) both;}
+.blueprint.is-in .bp-side{animation:bp-rise .62s cubic-bezier(.22,1,.36,1) .08s both;}
+.blueprint.is-in .bp-ant{animation:bp-fade .5s ease .34s both;--dx:0;}
+.blueprint.is-in .bp-engrave{animation:bp-fade .5s ease .42s both;--dx:0;}
+.blueprint.is-in .bp-leaders path{stroke-dasharray:var(--len,140);animation:bp-line .5s cubic-bezier(.22,1,.36,1) both;}
+.blueprint.is-in .bp-leaders path:nth-of-type(1){animation-delay:.30s;}
+.blueprint.is-in .bp-leaders path:nth-of-type(2){animation-delay:.36s;}
+.blueprint.is-in .bp-leaders path:nth-of-type(3){animation-delay:.42s;}
+.blueprint.is-in .bp-leaders path:nth-of-type(4){animation-delay:.48s;}
+.blueprint.is-in .bp-leaders path:nth-of-type(5){animation-delay:.54s;}
+.blueprint.is-in .bp-leaders path:nth-of-type(6){animation-delay:.60s;}
+.blueprint.is-in .bp-callouts text, .blueprint.is-in .bp-dots circle{animation:bp-fade .45s ease both;}
+/* первые четыре подписи стоят слева от корпуса и выезжают слева, остальные — справа и сверху */
+.blueprint.is-in .bp-callouts text:nth-of-type(n+5), .blueprint.is-in .bp-dots circle:nth-of-type(n+5){--dx:8px;}
+.blueprint.is-in .bp-kind{animation:bp-fade .45s ease .82s both;--dx:8px;}
+.blueprint.is-in .bp-callouts text:nth-of-type(1),.blueprint.is-in .bp-dots circle:nth-of-type(1){animation-delay:.46s;}
+.blueprint.is-in .bp-callouts text:nth-of-type(2),.blueprint.is-in .bp-dots circle:nth-of-type(2){animation-delay:.52s;}
+.blueprint.is-in .bp-callouts text:nth-of-type(3),.blueprint.is-in .bp-dots circle:nth-of-type(3){animation-delay:.58s;}
+.blueprint.is-in .bp-callouts text:nth-of-type(4),.blueprint.is-in .bp-dots circle:nth-of-type(4){animation-delay:.64s;}
+.blueprint.is-in .bp-callouts text:nth-of-type(5),.blueprint.is-in .bp-dots circle:nth-of-type(5){animation-delay:.70s;}
+.blueprint.is-in .bp-callouts text:nth-of-type(6),.blueprint.is-in .bp-dots circle:nth-of-type(6){animation-delay:.76s;}
+.blueprint .bp-led{animation:led-breathe 3.4s ease-in-out infinite;}
+
+/* точка окупаемости расходится волной — тот же сигнал, что у индикатора */
+.be-halo{transform-box:fill-box;transform-origin:center;animation:halo 1.9s ease-out infinite;}
+
+/* ============================================================
+   ЭКРАН 4 — УСТРОЙСТВО
+   ============================================================ */
+/* выбор накопителя: тот же язык, что у переключателя режимов —
+   одна подложка с бегунком вместо отдельных кнопок */
+.caps{
+  position:relative;display:grid;grid-template-columns:repeat(4,1fr);
+  margin:var(--s4) 0 var(--s2);
+  border:1px solid var(--hair);border-radius:var(--r);background:transparent;
+}
+.caps__marker{
+  position:absolute;top:0;left:0;width:0;height:0;
+  border-radius:var(--r);
+  background:rgba(0,194,184,0.10);
+  box-shadow:inset 0 0 0 1px var(--accent);
+  transition:transform .42s cubic-bezier(.22,1,.36,1), width .28s ease, height .28s ease;
+  pointer-events:none;
+}
+.caps button{
+  position:relative;z-index:1;
+  min-height:52px;padding:0 var(--s2);
+  font-family:'Space Grotesk', sans-serif;font-weight:600;font-size:clamp(15px,1.3vw,18px);
+  color:var(--fg-dim);background:transparent;border:none;cursor:pointer;
+  transition:color .2s ease;
+}
+.caps button:hover{color:var(--fg);}
+.caps button[aria-pressed="true"]{color:var(--fg);}
+
+/* смена накопителя на чертеже: старый уходит вправо, новый «вставляется» в порт */
+.bp-drive{transform-box:view-box;}
+.bp-swap-enter-active, .bp-swap-leave-active{transition:opacity .18s ease, transform .22s cubic-bezier(.22,1,.36,1);}
+.bp-swap-enter-from{opacity:0;transform:translateX(14px);}
+.bp-swap-leave-to{opacity:0;transform:translateX(10px);}
+
+/* подписи блоков под чертежом */
+.kit__label{display:block;margin:0 0 var(--s2);font-size:13.5px;color:var(--fg-dim);}
+.device__data .caps{margin:0 0 var(--s3);}
+.device__data .caps button{padding:0 var(--s1);font-size:clamp(13.5px,1.05vw,16px);}
+.kind__text{display:grid;gap:var(--s1);}
+.kind__conn{margin:0;font-size:15px;line-height:1.45;color:var(--fg);}
+.kind__conn span{display:block;font-size:12.5px;color:var(--fg-dim);font-family:'IBM Plex Mono',monospace;}
+
+/* автономность: одна ручка и одна цифра, полоса показывает долю от максимума */
+.batt__value{display:flex;align-items:baseline;flex-wrap:wrap;gap:var(--s1) var(--s2);margin:0 0 var(--s2);}
+.batt__value b{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:clamp(26px,2.4vw,34px);line-height:1;color:var(--fg);font-variant-numeric:tabular-nums;}
+.batt__value span{font-size:13.5px;color:var(--fg-dim);}
+.batt__bar{display:block;height:6px;border-radius:3px;background:var(--hair);overflow:hidden;margin-bottom:var(--s2);}
+.batt__bar span{display:block;height:100%;border-radius:3px;background:var(--accent);transition:width .3s cubic-bezier(.22,1,.36,1);}
+.batt__range{display:block;width:100%;margin:0;min-height:32px;accent-color:var(--accent);cursor:pointer;}
+.batt__range:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:4px;}
+.batt__scale{display:flex;justify-content:space-between;gap:var(--s2);font-size:12.5px;color:var(--fg-dim);margin-bottom:var(--s2);}
+
+/* ============================================================
+   ЭКРАН 5 — СРАВНЕНИЕ
+   ============================================================ */
+.compare h2, .closing h2{margin-bottom:var(--s3);}
+.compare{display:grid;grid-template-columns:minmax(0,1fr);row-gap:var(--s4);}
+.compare__head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:var(--s6);align-items:end;}
+.cmp{width:100%;border-collapse:collapse;table-layout:fixed;}
+.cmp th, .cmp td{overflow-wrap:break-word;hyphens:auto;}
+.cmp th, .cmp td{
+  text-align:left;padding:10px var(--s3) 10px 0;
+  font-size:13.5px;font-weight:400;line-height:1.4;vertical-align:top;
+  border-bottom:1px solid var(--hair);
+}
+.cmp thead th{
+  font-family:'Space Grotesk', sans-serif;font-weight:600;font-size:15px;color:var(--fg);
+  padding-bottom:var(--s2);
+}
+.cmp tbody th{color:var(--fg-dim);width:25%;font-weight:400;}
+.cmp td{color:var(--fg-dim);width:25%;}
+/* колонка продукта выделена подложкой, а не цветом текста */
+.cmp .own{background:var(--panel);color:var(--fg);padding-left:var(--s2);}
+.cmp thead .own{display:table-cell;}
+/* у ячеек нет левого поля, поэтому соседняя колонка вплотную упиралась в подложку — отступаем */
+.cmp .own + th, .cmp .own + td{padding-left:var(--s3);}
+.cmp .own-node{
+  display:inline-block;width:7px;height:7px;border-radius:50%;
+  background:var(--accent);margin-right:7px;vertical-align:middle;
+}
+
+/* ============================================================
+   ЭКРАН 7 — ВОПРОСЫ, СТАТУС, ФИНАЛЬНЫЙ CTA
+   ============================================================ */
+.closing{display:grid;grid-template-columns:minmax(0,0.88fr) minmax(0,1.12fr);gap:var(--s6);align-items:center;
+  flex:1;align-content:center;}
+.faq{display:grid;}
+.faq__item{position:relative;border-bottom:1px solid var(--hair);}
+.faq__q{
+  position:relative;width:100%;
+  display:flex;align-items:center;justify-content:space-between;gap:var(--s3);
+  min-height:54px;padding:14px 0;
+  background:none;border:0;cursor:pointer;text-align:left;
+  font-family:'IBM Plex Sans', sans-serif;font-size:15px;line-height:1.35;color:var(--fg-dim);
+  transition:color .22s ease, padding-left .34s cubic-bezier(.22,1,.36,1);
+}
+/* узловая точка слева — тот же язык, что у знака: наведённый вопрос «подключается» */
+.faq__node{
+  position:absolute;left:0;top:50%;width:7px;height:7px;margin-top:-3.5px;border-radius:50%;
+  background:var(--cyan);opacity:0;transform:scale(.2);
+  transition:opacity .22s ease, transform .34s cubic-bezier(.34,1.56,.64,1);
+}
+.faq__q:hover, .faq__q:focus-visible{color:var(--fg);padding-left:20px;}
+.faq__q:hover .faq__node, .faq__q:focus-visible .faq__node{opacity:.55;transform:scale(1);}
+.faq__q[aria-expanded="true"]{color:var(--fg);padding-left:20px;}
+.faq__q[aria-expanded="true"] .faq__node{opacity:1;transform:scale(1);}
+.faq__sign{width:14px;height:14px;flex-shrink:0;overflow:visible;transition:transform .38s cubic-bezier(.22,1,.36,1);}
+.faq__sign line{stroke:currentColor;stroke-width:1.3;transition:transform .38s cubic-bezier(.22,1,.36,1), opacity .2s ease;transform-origin:8px 8px;}
+.faq__q:hover .faq__sign{color:var(--cyan);transform:scale(1.18);}
+.faq__q[aria-expanded="true"] .faq__sign{transform:rotate(180deg);color:var(--cyan);}
+.faq__q[aria-expanded="true"] .faq__sign .v{transform:scaleY(0);opacity:0;}
+/* раскрытие: строка грид-контейнера растёт от 0fr к 1fr — без скачка высоты */
+.faq__a{
+  display:grid;grid-template-rows:0fr;opacity:0;visibility:hidden;
+  transition:grid-template-rows .38s cubic-bezier(.22,1,.36,1), opacity .26s ease, visibility 0s linear .38s;
+}
+.faq__a > div{overflow:hidden;}
+.faq__item.is-open .faq__a{
+  grid-template-rows:1fr;opacity:1;visibility:visible;
+  transition:grid-template-rows .38s cubic-bezier(.22,1,.36,1), opacity .3s ease .06s, visibility 0s;
+}
+.faq p{margin:0 0 var(--s3);padding-left:20px;font-size:14px;line-height:1.55;color:var(--fg-dim);max-width:60ch;}
+
+.status{display:grid;gap:7px;margin:var(--s4) 0 var(--s4);padding-top:var(--s3);border-top:1px solid var(--hair);}
+.status div{display:grid;grid-template-columns:15ch 1fr;gap:var(--s2);font-size:13.5px;color:var(--fg-dim);}
+.status b{font-family:'IBM Plex Mono', monospace;font-weight:500;color:var(--fg);}
+.device{display:grid;grid-template-columns:minmax(0,1fr);row-gap:var(--s4);}
+.device__head{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:var(--s6);align-items:end;}
+/* ширина чертежа привязана и к высоте окна: на невысоких экранах
+   разворот целиком должен помещаться в один экран */
+/* чертёж ограничиваем по высоте, а не по ширине: так он остаётся
+   максимально крупным и разворот всё равно помещается в экран */
+.device__drawing{width:fit-content;max-width:100%;margin:0 auto;}
+/* высота задаётся явно, ширина следует за пропорцией: легенда под чертежом
+   получает ровно ту же ширину и выравнивается по его краям */
+.device__drawing svg{width:auto;height:min(352px, 32.5vh);max-width:100%;}
+.device__data{display:grid;grid-template-columns:minmax(0,0.95fr) minmax(0,0.95fr) minmax(0,1.25fr);gap:var(--s5);align-items:start;}
+.device__data .spec th{width:42%;}
+.device h2{margin-bottom:var(--s3);}
+.volumes{display:flex;flex-wrap:wrap;gap:var(--s4);margin:var(--s5) 0 var(--s4);}
+.volumes span{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:clamp(20px,2vw,28px);line-height:1;}
+.volumes span[data-proto]{position:relative;}
+.volumes span[data-proto]::after{
+  content:"";position:absolute;left:50%;bottom:-11px;transform:translateX(-50%);
+  width:6px;height:6px;border-radius:50%;background:var(--accent);
+}
+.spec{width:100%;border-collapse:collapse;margin-top:calc(-1 * 7px);}
+.spec th, .spec td{
+  text-align:left;padding:7px 0;border-bottom:1px solid var(--hair);
+  font-weight:400;font-size:13.5px;vertical-align:baseline;
+}
+.spec th{color:var(--fg-dim);width:52%;}
+.spec td{font-family:'IBM Plex Mono',monospace;font-size:12.5px;color:var(--fg);}
+.spec td[data-tbd]{color:var(--fg-dim);}
+.device__drawing svg{display:block;}
+/* легенда — только для узких экранов: на десктопе подписи стоят у самих элементов */
+.legend{display:none;grid-template-columns:repeat(2,1fr);gap:var(--s2) var(--s4);margin-top:var(--s3);}
+.legend div{font-size:13px;color:var(--fg-dim);display:grid;grid-template-columns:auto 1fr;gap:var(--s2);align-items:start;}
+.legend i{display:block;width:6px;height:6px;border-radius:50%;background:var(--accent);margin-top:6px;}
+
+/* ============================================================
+   ЭКРАН 6 — ЭКОНОМИКА ВЛАДЕНИЯ
+   Шапка как у сравнения и устройства, под ней — один «прибор»:
+   слева ввод, справа итог и график. Причина и следствие на одной панели.
+   ============================================================ */
+.screen--final{justify-content:space-between;gap:var(--s4);padding-top:var(--s4);padding-bottom:var(--s4);}
+.econ{display:grid;grid-template-columns:minmax(0,1fr);row-gap:var(--s4);}
+.econ__head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:var(--s6);align-items:end;}
+
+/* панель-прибор: на тёмном экране утоплена, на светлом приподнята — см. --board */
+.econ__board{
+  display:grid;grid-template-columns:minmax(300px,0.38fr) minmax(0,1fr);
+  background:var(--board);border:1px solid var(--hair);border-radius:var(--r);
+  box-shadow:0 24px 60px rgba(0,0,0,0.16);
+}
+
+/* ——— ввод ——— */
+.calc{display:flex;flex-direction:column;gap:var(--s3);padding:var(--s4);border-right:1px solid var(--hair);}
+.calc__field{display:grid;gap:var(--s1);}
+.calc__label{margin:0;font-size:13.5px;color:var(--fg-dim);}
+/* было opacity:0.75 — контраст 4,22:1 ниже WCAG AA (4,5:1); поднято по итогам проверки Lighthouse */
+.calc__hint{margin:0;font-size:12.5px;line-height:1.4;color:var(--fg-dim);opacity:0.85;}
+/* поле с единицей внутри и степперами: число, «₽ в месяц», − + */
+.num{
+  display:flex;align-items:stretch;min-height:54px;
+  background:var(--panel);border:1px solid var(--hair);border-radius:var(--r);
+  transition:border-color .2s ease, background-color .2s ease;
+}
+.num:hover{border-color:rgba(var(--fg-rgb),0.34);}
+.num:focus-within{border-color:var(--accent);background:rgba(0,194,184,0.05);}
+.num input{
+  width:calc(5ch + var(--s3));min-width:0;padding:0 0 0 var(--s3);
+  font-family:'IBM Plex Mono',monospace;font-size:20px;font-weight:500;color:var(--fg);
+  background:transparent;border:0;border-radius:var(--r) 0 0 var(--r);
+  -moz-appearance:textfield;appearance:textfield;
+}
+.num input::-webkit-outer-spin-button, .num input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
+.num input:focus-visible{outline:none;}
+.num__unit{flex:1;display:flex;align-items:center;padding:0 var(--s1) 0 6px;font-size:13.5px;color:var(--fg-dim);white-space:nowrap;cursor:text;}
+.num__btn{
+  flex:0 0 42px;display:flex;align-items:center;justify-content:center;padding:0;
+  background:none;border:0;border-left:1px solid var(--hair);color:var(--fg-dim);cursor:pointer;
+  touch-action:manipulation;
+  transition:color .2s ease, background-color .2s ease;
+}
+.num__btn:last-child{border-radius:0 var(--r) var(--r) 0;}
+.num__btn:hover{color:var(--accent);background:rgba(0,194,184,0.06);}
+.num__btn:active{background:rgba(0,194,184,0.13);}
+.num__btn svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;}
+
+/* срок использования: сегменты на одной подложке — тот же язык, что у выбора объёма */
+.term{min-width:0;margin:0;padding:0;border:0;}
+.term legend{padding:0;margin-bottom:var(--s1);}
+.term .calc__hint{margin-top:var(--s1);}
+.term__opts{
+  display:grid;grid-template-columns:repeat(6,minmax(0,1fr));
+  background:var(--panel);border:1px solid var(--hair);border-radius:var(--r);
+}
+.term__opts label{position:relative;display:block;cursor:pointer;}
+.term__opts label + label{border-left:1px solid var(--hair);}
+.term__opts input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;}
+.term__opts span{
+  display:flex;align-items:center;justify-content:center;min-height:44px;
+  font-family:'IBM Plex Mono',monospace;font-size:15px;font-weight:500;color:var(--fg-dim);
+  border-radius:calc(var(--r) - 1px);
+  transition:color .2s ease, background-color .2s ease, box-shadow .2s ease;
+}
+.term__opts label:hover span{color:var(--fg);}
+.term__opts input:checked + span{color:var(--fg);background:rgba(0,194,184,0.10);box-shadow:inset 0 0 0 1px var(--accent);}
+.term__opts input:focus-visible + span{outline:2px solid var(--accent);outline-offset:2px;}
+
+/* сколько стоит месяц: подписка против покупки, разделённой на срок */
+.permo{
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:var(--s1) var(--s2);
+  margin-top:auto;padding-top:var(--s3);border-top:1px solid var(--hair);
+}
+.permo .calc__label{grid-column:1 / -1;}
+.permo__name{min-width:8ch;font-size:13px;color:var(--fg-dim);}
+.permo b{font-family:'IBM Plex Mono',monospace;font-size:13.5px;font-weight:500;color:var(--fg);text-align:right;}
+.permo__bar{display:block;height:6px;border-radius:3px;background:rgba(var(--fg-rgb),0.10);overflow:hidden;}
+.permo__bar span{display:block;height:100%;width:0;border-radius:3px;background:rgba(var(--fg-rgb),0.62);}
+.permo__bar--own span{background:var(--accent);}
+
+/* ——— итог ——— */
+.viz{display:flex;flex-direction:column;gap:var(--s3);padding:var(--s4);min-width:0;}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0;}
+.stat{display:grid;align-content:start;gap:4px;min-width:0;padding:0 var(--s3);border-left:1px solid var(--hair);}
+.stat:first-child{padding-left:0;border-left:0;}
+.stat dt{font-size:13px;color:var(--fg-dim);}
+.stat dd{margin:0;}
+.stat__value{
+  display:flex;align-items:center;gap:10px;
+  font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:clamp(22px,2.1vw,30px);
+  line-height:1.15;letter-spacing:-0.01em;color:var(--fg);white-space:nowrap;
+}
+.stat__sub{font-size:12.5px;line-height:1.4;color:var(--fg-dim);opacity:0.8;}
+/* узел окупаемости: горит, только когда покупка отбивается в пределах горизонта */
+.stat__node{flex-shrink:0;width:8px;height:8px;border-radius:50%;background:rgba(var(--fg-rgb),0.28);}
+.econ__board.has-payback .stat__node{background:var(--accent);animation:econ-ping 2.2s ease-out infinite;}
+@keyframes econ-ping{
+  from{box-shadow:0 0 0 0 rgba(var(--accent-rgb),0.45);}
+  to{box-shadow:0 0 0 10px rgba(var(--accent-rgb),0);}
+}
+
+/* ——— график ——— */
+.plot{flex:1;display:flex;flex-direction:column;gap:var(--s2);margin:0;min-width:0;}
+.plot__head{
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--s1) var(--s3);
+  padding-top:var(--s3);border-top:1px solid var(--hair);
+}
+.plot__legend{display:flex;flex-wrap:wrap;gap:6px var(--s3);margin:0;padding:0;list-style:none;font-size:12.5px;color:var(--fg-dim);}
+.plot__legend li{display:flex;align-items:center;gap:var(--s1);}
+.key{display:block;flex-shrink:0;width:16px;height:2px;border-radius:1px;}
+.key--sub{background:rgba(var(--fg-rgb),var(--sub-a,0.8));}
+.key--own{background:var(--accent);}
+.key--wash{width:12px;height:12px;border-radius:3px;background:linear-gradient(90deg, rgba(var(--accent-rgb),0.10), rgba(var(--accent-rgb),0.38));}
+/* график забирает остаток высоты: если колонка ввода выше, он растёт, а не оставляет пустоту */
+.plot__canvas{position:relative;flex:1 1 auto;min-height:clamp(200px,30vh,320px);}
+.plot__canvas svg{position:absolute;inset:0;width:100%;height:100%;display:block;overflow:visible;cursor:crosshair;touch-action:pan-y;}
+.plot__canvas svg:focus-visible{outline:2px solid var(--accent);outline-offset:6px;border-radius:4px;}
+.plot figcaption{font-size:12.5px;}
+
+/* элементы графика: цвета здесь, геометрию считает скрипт */
+.ch-grid{stroke:rgba(var(--fg-rgb),0.09);stroke-width:1;}
+.ch-base{stroke:rgba(var(--fg-rgb),0.26);stroke-width:1;}
+.ch-tick{font-family:'IBM Plex Mono',monospace;font-size:11px;fill:rgba(var(--fg-rgb),0.62);}
+.ch-sub{stroke:rgba(var(--fg-rgb),var(--sub-a));stroke-width:2;stroke-linecap:round;}
+.ch-own{fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+.ch-wash{fill:url(#econWash);}
+.ch-note{font-family:'IBM Plex Sans',sans-serif;font-size:12px;fill:rgba(var(--fg-rgb),0.85);}
+.ch-end{font-family:'IBM Plex Sans',sans-serif;font-size:12.5px;font-weight:500;fill:var(--fg);}
+.ch-dot{stroke:var(--board);stroke-width:2;}
+.ch-dot--sub{fill:var(--fg);}
+.ch-dot--own{fill:var(--accent);}
+.ch-guide{stroke:var(--accent);stroke-width:1;stroke-dasharray:2 4;opacity:0.55;}
+.ch-node{fill:var(--accent);stroke:var(--board);stroke-width:2;}
+.be-halo{fill:none;stroke:var(--accent);stroke-width:1.4;}
+.ch-pill rect{fill:var(--pill-bg);stroke:rgba(var(--accent-rgb),0.45);stroke-width:1;}
+.ch-pill text{font-family:'IBM Plex Sans',sans-serif;font-size:12px;fill:var(--fg);}
+.ch-pill--later rect{fill:var(--board);stroke:rgba(var(--fg-rgb),0.26);}
+.ch-pill--later text{fill:rgba(var(--fg-rgb),0.72);}
+.ch-cross{stroke:rgba(var(--fg-rgb),0.50);stroke-width:1;}
+
+/* подсказка при наведении: значение крупнее подписи */
+.tip{
+  /* читалка прибора всегда тёмная — поэтому она несёт свои токены, а не берёт их у экрана */
+  --fg:var(--quartz);
+  --fg-rgb:var(--quartz-rgb);
+  --fg-dim:rgba(var(--quartz-rgb),0.70);
+  --hair:rgba(var(--quartz-rgb),0.16);
+  position:absolute;left:0;top:0;z-index:2;min-width:184px;padding:10px var(--s2);
+  background:rgba(18,22,43,0.96);border:1px solid rgba(var(--quartz-rgb),0.18);border-radius:var(--r);
+  box-shadow:0 14px 34px rgba(0,0,0,0.45);pointer-events:none;
+  font-size:12.5px;color:var(--fg-dim);
+}
+.tip__title{margin:0 0 6px;font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--fg-dim);}
+.tip__row{display:grid;grid-template-columns:16px minmax(0,1fr) auto;align-items:center;gap:var(--s1);line-height:1.75;}
+.tip__row b{font-family:'IBM Plex Mono',monospace;font-weight:500;color:var(--fg);text-align:right;}
+.tip__row--diff{margin-top:4px;padding-top:4px;border-top:1px solid var(--hair);}
+
+/* появление: цифры и шкала поднимаются по очереди, линии прочерчивает скрипт */
+.econ.is-pending .stat, .econ.is-pending .plot__head, .econ.is-pending .permo{opacity:0;}
+.econ.is-in .stat, .econ.is-in .plot__head, .econ.is-in .permo{animation:bp-rise .6s cubic-bezier(.22,1,.36,1) both;}
+.econ.is-in .stat:nth-child(2){animation-delay:.08s;}
+.econ.is-in .stat:nth-child(3){animation-delay:.16s;}
+.econ.is-in .plot__head{animation-delay:.24s;}
+.econ.is-in .permo{animation-delay:.3s;}
+/* ============================================================
+   ПОДВАЛ
+   Четыре колонки: бренд, навигация, проект, правовая часть.
+   Ниже — строка дисклеймеров и узловой знак.
+   ============================================================ */
+.site-foot{padding-top:var(--s3);border-top:1px solid var(--hair);}
+.site-foot__grid{
+  display:grid;grid-template-columns:minmax(0,1.25fr) repeat(3, minmax(0,1fr));
+  gap:var(--s4) var(--s5);
+}
+.site-foot__lockup{display:flex;align-items:center;gap:var(--s2);color:var(--fg);}
+.site-foot__lockup svg{width:22px;height:19px;}
+.site-foot__lockup span{font-family:'Space Grotesk', sans-serif;font-weight:600;font-size:19px;letter-spacing:-0.015em;}
+.site-foot__claim{font-size:13.5px;color:var(--fg);margin:var(--s2) 0 6px;}
+.site-foot__brand .mono{font-size:11.5px;}
+.site-foot__col{display:grid;align-content:start;gap:7px;}
+.site-foot__col:has(a){gap:0;}
+.site-foot__h{font-size:13px;color:var(--fg);margin:0 0 4px;}
+.site-foot__col a{
+  font-size:13px;color:var(--fg-dim);text-decoration:none;width:fit-content;
+  /* минимальная зона нажатия 24px по WCAG 2.2 */
+  min-height:24px;padding:4px 0;display:flex;align-items:center;
+  transition:color .2s ease, transform .25s cubic-bezier(.22,1,.36,1);
+}
+.site-foot__col a:hover{color:var(--fg);transform:translateX(4px);}
+.site-foot__col .note{font-size:12.5px;}
+.site-foot__col .link-quiet{font-size:13px;margin-top:4px;}
+.site-foot__bottom{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto;
+  align-items:center;gap:var(--s4);
+  margin-top:var(--s4);padding-top:var(--s3);border-top:1px solid var(--hair);
+}
+.site-foot__bottom .note{font-size:12px;}
+.site-foot__mark{width:88px;height:26px;opacity:0.5;color:var(--fg);}
+
+
+/* ============================================================
+   МОДАЛЬНОЕ ОКНО ЗАЯВКИ
+   ============================================================ */
+.modal{
+  width:min(640px, calc(100vw - 2 * var(--s4)));
+  max-height:min(88vh, 860px);
+  padding:0;border:none;background:transparent;overflow:visible;
+  color:var(--quartz);
+}
+.modal::backdrop{background:rgba(6,8,16,0.72);opacity:0;transition:opacity .3s ease;}
+.modal[open]::backdrop{opacity:1;}
+.modal__card{
+  position:relative;overflow-y:auto;max-height:inherit;
+  padding:var(--s5) var(--s5) var(--s4);
+  background:var(--ink);border:1px solid rgba(var(--quartz-rgb),0.14);border-radius:var(--r);
+  --fg:var(--quartz);--fg-dim:rgba(var(--quartz-rgb),0.70);--hair:rgba(var(--quartz-rgb),0.16);--panel:rgba(var(--quartz-rgb),0.05);
+  box-shadow:0 30px 80px rgba(0,0,0,0.5);
+  opacity:0;transform:translateY(14px) scale(.985);
+  transition:opacity .28s ease, transform .38s cubic-bezier(.22,1,.36,1);
+}
+.modal.is-open .modal__card{opacity:1;transform:none;}
+/* соединение установлено: по верхней кромке прочерчивается сигнальная линия */
+.modal__wire{
+  position:absolute;left:0;top:0;height:2px;width:0;background:var(--cyan);
+  border-radius:2px;transition:width .6s cubic-bezier(.22,1,.36,1) .12s;
+}
+.modal.is-open .modal__wire{width:100%;}
+.modal__close{
+  position:absolute;top:var(--s3);right:var(--s3);width:36px;height:36px;
+  display:flex;align-items:center;justify-content:center;
+  background:transparent;border:1px solid var(--hair);border-radius:var(--r);cursor:pointer;color:var(--fg-dim);
+  transition:color .2s ease, border-color .2s ease, transform .2s ease;
+}
+.modal__close:hover{color:var(--fg);border-color:var(--fg-dim);transform:rotate(90deg);}
+.modal__close svg{width:14px;height:14px;stroke:currentColor;stroke-width:1.4;}
+.modal__title{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:clamp(22px,2.4vw,28px);line-height:1.12;margin:0 0 var(--s2);}
+.modal__lede{margin-bottom:var(--s4);}
+
+.form{display:grid;gap:var(--s3);}
+.field{display:grid;gap:6px;}
+.field__label{font-size:13.5px;color:var(--fg-dim);}
+.field__opt{font-size:12px;opacity:0.7;}
+.field input, .field select, .field textarea{
+  width:100%;min-height:46px;padding:11px var(--s3);
+  font-family:'IBM Plex Sans',sans-serif;font-size:15px;color:var(--fg);
+  background:var(--panel);border:1px solid var(--hair);border-radius:var(--r);
+  transition:border-color .2s ease, background-color .2s ease;
+}
+.field textarea{min-height:82px;resize:vertical;line-height:1.5;}
+.field input:hover, .field select:hover, .field textarea:hover{border-color:var(--fg-dim);}
+.field input:focus, .field select:focus, .field textarea:focus{border-color:var(--cyan);outline:none;background:rgba(0,194,184,0.05);}
+.field input::placeholder, .field textarea::placeholder{color:rgba(var(--quartz-rgb),0.46);}
+.field__error{
+  font-size:12.5px;color:#FF8A7A;
+  max-height:0;opacity:0;overflow:hidden;
+  transition:max-height .25s ease, opacity .2s ease;
+}
+.field.is-bad input, .field.is-bad select{border-color:#FF8A7A;}
+.field.is-bad .field__error{max-height:40px;opacity:1;}
+
+/* согласие */
+.consent{
+  display:grid;gap:var(--s2);
+  margin-top:var(--s2);padding:var(--s3);
+  background:var(--panel);border:1px solid var(--hair);border-radius:var(--r);
+}
+.consent__check{display:grid;grid-template-columns:auto 1fr;gap:var(--s2);align-items:start;cursor:pointer;}
+.consent__check input{position:absolute;opacity:0;width:22px;height:22px;margin:0;cursor:pointer;}
+.consent__box{
+  width:22px;height:22px;border:1px solid var(--fg-dim);border-radius:6px;
+  display:flex;align-items:center;justify-content:center;
+  transition:border-color .2s ease, background-color .2s ease;
+}
+.consent__box svg{width:14px;height:14px;fill:none;stroke:var(--deep);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;
+  stroke-dasharray:18;stroke-dashoffset:18;transition:stroke-dashoffset .3s cubic-bezier(.22,1,.36,1);}
+.consent__check input:checked + .consent__box{background:var(--cyan);border-color:var(--cyan);}
+.consent__check input:checked + .consent__box svg{stroke-dashoffset:0;}
+.consent__check input:focus-visible + .consent__box{outline:2px solid var(--cyan);outline-offset:3px;}
+.consent__text{font-size:13.5px;line-height:1.5;color:var(--fg);}
+.consent__toggle{
+  justify-self:start;background:none;border:none;padding:4px 0 6px;cursor:pointer;
+  font-family:'IBM Plex Sans',sans-serif;font-size:13px;color:var(--fg-dim);
+  border-bottom:1px solid var(--hair);transition:color .2s ease, border-color .2s ease;
+}
+.consent__toggle:hover{color:var(--fg);border-color:var(--cyan);}
+.consent__body{display:grid;grid-template-rows:0fr;opacity:0;visibility:hidden;
+  transition:grid-template-rows .38s cubic-bezier(.22,1,.36,1), opacity .25s ease, visibility 0s linear .38s;}
+.consent__body > div{overflow:hidden;}
+.consent.is-open .consent__body{grid-template-rows:1fr;opacity:1;visibility:visible;transition:grid-template-rows .38s cubic-bezier(.22,1,.36,1), opacity .3s ease .05s, visibility 0s;}
+.consent__body p{font-size:12.5px;line-height:1.55;color:var(--fg-dim);margin:0 0 8px;}
+.consent__links{font-size:12.5px;line-height:1.5;color:var(--fg-dim);margin:0;}
+.consent__doc{color:var(--fg);border-bottom:1px dashed var(--hair);}
+
+.form__foot{display:flex;align-items:center;gap:var(--s3);flex-wrap:wrap;margin-top:var(--s2);}
+.btn:disabled{opacity:.42;cursor:not-allowed;box-shadow:none;background:var(--cyan);}
+.form__hint{flex:1;min-width:180px;}
+.form__disclaimer{padding-top:var(--s2);border-top:1px solid var(--hair);}
+
+/* экран «письмо собрано» */
+.form-done{display:grid;gap:var(--s3);justify-items:start;}
+.form-done__node{
+  width:12px;height:12px;border-radius:50%;background:var(--cyan);
+  box-shadow:0 0 0 0 rgba(0,194,184,.5);animation:halo-node 2s ease-out infinite;
+}
+@keyframes halo-node{ to{ box-shadow:0 0 0 18px rgba(0,194,184,0); } }
+.form-done__title{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:22px;margin:0;}
+.form-done__text{
+  width:100%;padding:var(--s3);font-family:'IBM Plex Mono',monospace;font-size:12.5px;line-height:1.6;
+  color:var(--fg);background:var(--panel);border:1px solid var(--hair);border-radius:var(--r);resize:vertical;
+}
+.form-done__actions{display:flex;align-items:center;gap:var(--s4);flex-wrap:wrap;}
+
+@media (max-width:560px){
+  .modal{width:100vw;max-width:100vw;max-height:92vh;margin:auto 0 0;}
+  .modal__card{padding:var(--s4) var(--s3) var(--s3);border-radius:var(--r) var(--r) 0 0;}
+}
+@media (prefers-reduced-motion: reduce){
+  .modal__card, .modal__wire, .form-done__node{transition:none;animation:none;}
+  .modal__card{opacity:1;transform:none;}
+  .modal__wire{width:100%;}
+}
+
+/* ============================================================
+   АДАПТИВНОСТЬ
+   ============================================================ */
+@media (min-width:901px){
+  /* сверху резервируем полосу под липкую шапку */
+  .screen{padding-top:calc(var(--padY) + 46px);}
+  /* на первом экране липкой шапки нет, но есть полосы со знаком и подсказкой:
+     резервируем ровно их высоту, чтобы длинный заголовок на них не наезжал */
+  #hero{
+    padding-top:calc(var(--padY) + 26px + var(--s3));
+    padding-bottom:calc(var(--padY) + 17px + var(--s3));
+  }
+}
+@media (min-width:1181px){
+  /* справа резервируем полосу под индикатор разделов */
+  .screen{padding-right:calc(var(--padX) + 46px);}
+  .hero__top, .hero__bottom{padding-right:calc(var(--padX) + 46px);}
+}
+@media (max-width:1180px){
+  .rail{display:none;}
+  .progress{display:block;}
+  .hero, .problem, .modes, .closing,
+  .device__head, .device__data, .compare__head, .econ__head{gap:var(--s5);}
+  /* у составных разворотов межстрочный зазор меньше колоночного */
+  .device, .compare, .econ{row-gap:var(--s3);}
+  /* накопитель и батарея — рядом, характеристики — под ними на всю ширину */
+  .device__data{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .device__data .spec{grid-column:1 / -1;margin-top:0;}
+}
+@media (max-width:900px){
+  /* На узком экране snap выключается: NN/g фиксирует, что управляемая
+     прокрутка на тач-устройствах раздражает сильнее, чем помогает. */
+  .deck{scroll-snap-type:none;height:auto;overflow:visible;}
+  .screen{min-height:100vh;min-height:100svh;padding:var(--s5) var(--padX) calc(var(--s5) + 56px);}
+  .hero, .problem, .modes, .device, .compare, .closing,
+  .device__head, .device__data, .compare__head, .econ__head{grid-template-columns:minmax(0,1fr);}
+  .econ__head{row-gap:var(--s3);}
+  /* прибор складывается: ввод сверху, поля в два столбца, итог и график под ним */
+  .econ__board{grid-template-columns:minmax(0,1fr);}
+  .calc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s3);padding:var(--s3);border-right:0;border-bottom:1px solid var(--hair);}
+  .term, .permo{grid-column:1 / -1;}
+  .permo{margin-top:0;}
+  .viz{padding:var(--s3);}
+  .device__head, .device__data{row-gap:var(--s3);}
+  /* на мобильном чертёж тянется по ширине, ограничение по высоте не нужно */
+  .device__drawing{width:100%;}
+  .device__drawing svg{width:100%;height:auto;}
+  .blueprint .bp-callouts, .blueprint .bp-leaders, .blueprint .bp-dots, .blueprint .bp-mark, .blueprint .bp-kind{display:none;}
+  .legend{display:grid;}
+  .problem__scheme{order:0;}   /* на мобильном порядок остаётся смысловым: сначала текст */
+  /* липкое действие переезжает вниз, в зону большого пальца */
+  .bar{top:auto;bottom:0;transform:translateY(100%);border-bottom:none;}
+  .bar[data-theme="dark"]{border-top:1px solid rgba(var(--quartz-rgb),0.14);}
+  .bar[data-theme="light"]{border-top:1px solid rgba(18,22,43,0.12);}
+  .bar .btn--sm{min-height:44px;}
+  .steps{grid-template-columns:minmax(0,1fr);gap:var(--s2);}
+  .cmp th, .cmp td{font-size:12.5px;padding-right:var(--s2);}
+  .cmp .own + th, .cmp .own + td{padding-left:var(--s2);}
+  .cmp tbody th{width:22%;}
+  .status div{grid-template-columns:12ch 1fr;}
+  /* на узком экране знак возвращается в поток над заголовком */
+  .hero__top{position:static;padding:0;margin-bottom:var(--s4);}
+  .hero__lede, .hero__actions{margin-bottom:var(--s4);}
+  .hero__device{order:2;}
+  .segments{grid-template-columns:repeat(2,1fr);gap:var(--s3) var(--s4);}
+  .legend{grid-template-columns:repeat(2,1fr);}
+  .mode-text{min-height:0;}
+  .hero__next{display:none;}
+  .screen--final{gap:var(--s4);}
+  .site-foot__grid{grid-template-columns:repeat(2, minmax(0,1fr));gap:var(--s4);}
+  .site-foot__bottom{grid-template-columns:minmax(0,1fr);gap:var(--s2);}
+  .site-foot__mark{justify-self:start;}
+}
+/* Подписи внутри схем масштабируются вместе с svg — на узком экране
+   поднимаем их кегль, иначе получается 6–7 px реального размера */
+@media (max-width:700px){
+  .problem__scheme text, .modes__scheme text{font-size:19px;}
+  /* «вид сверху/сбоку» на мобильном налезали на размерные подписи — прячем,
+     назначение проекций и так читается по чертежу и легенде */
+  .device__drawing text[font-size="7"]{display:none;}
+  .device__drawing text[font-size="8"]{font-size:13px;}
+  .device__drawing text[font-size="8.5"]{font-size:14px;}
+}
+@media (max-width:560px){
+  .caps{display:grid;grid-template-columns:repeat(2,1fr) !important;}
+  .segments{grid-template-columns:minmax(0,1fr);}
+  .legend{grid-template-columns:minmax(0,1fr);}
+  .hero__actions{gap:var(--s3);}
+  .btn{width:100%;}
+  .switch{flex-direction:column;}
+  .calc{grid-template-columns:minmax(0,1fr);}
+  /* три цифры встают строками: подпись слева, значение справа */
+  .stats{grid-template-columns:minmax(0,1fr);}
+  .stat{
+    grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"label value" "sub value";
+    column-gap:var(--s2);padding:var(--s2) 0;border-left:0;border-top:1px solid var(--hair);
+  }
+  .stat:first-child{padding-top:0;border-top:0;}
+  .stat dt{grid-area:label;}
+  .stat__value{grid-area:value;align-self:center;font-size:22px;}
+  .stat__sub{grid-area:sub;}
+}
+
+/* Низкий экран (ноутбуки 720p): ужимаем пятый экран, самый плотный по контенту */
+/* на экранах ниже 900 px резервируем запас: с резервными шрифтами заголовок
+   занимает на строку больше и разворот переставал помещаться */
+/* окно ниже 900: трёхстрочный заголовок делает разворот выше экрана,
+   поэтому ужимаем межблочные зазоры и чертёж */
+@media (max-height:900px) and (min-width:901px){
+  .device__drawing svg{height:29vh;}
+  .device{row-gap:var(--s3);}
+  .device__head{gap:var(--s4);}
+  /* подвал ужимается: на резервных шрифтах он выше и выносил экран за окно */
+  .site-foot__grid{gap:var(--s3) var(--s4);}
+  .site-foot__bottom{margin-top:var(--s3);padding-top:var(--s2);}
+}
+@media (max-height:820px) and (min-width:901px){
+  .h-display{font-size:clamp(30px, 3.8vw, 48px);}
+  .h-screen{font-size:clamp(24px, 2.6vw, 34px);}
+  .bar{padding-top:var(--s1);padding-bottom:var(--s1);}
+  .bar .btn--sm{min-height:34px;}
+  .screen{padding-top:calc(var(--padY) + 34px);}
+  .steps{margin-top:var(--s3);}
+  .device{row-gap:var(--s3);}
+  .device__head, .device__data{gap:var(--s4);}
+  .device__drawing svg{height:30vh;}
+  .spec th, .spec td{padding:5px 0;}
+  .site-foot{padding-top:var(--s2);}
+  .site-foot__grid{gap:var(--s3) var(--s4);}
+  .site-foot__bottom{margin-top:var(--s3);padding-top:var(--s2);}
+  .facts{gap:var(--s2);margin-top:var(--s4);}
+  .segments{margin-top:var(--s4);padding-top:var(--s3);}
+  .calc, .viz{padding:var(--s3);}
+  .num{min-height:48px;}
+  .plot__canvas{min-height:clamp(190px,28vh,260px);}
+  .screen--final{gap:var(--s3);}
+  .final{padding-top:var(--s2);}
+}
+/* Если высоты всё равно не хватает — снап выключается, чтобы ничего не срезалось */
+@media (max-height:780px){
+  .deck{scroll-snap-type:none;}
+}
+
+/* Пользователь отключил анимацию — отключаем и snap, и плавный скролл */
+@media (prefers-reduced-motion: reduce){
+  .deck{scroll-snap-type:none;scroll-behavior:auto;}
+  *{transition:none !important;}
+  /* сигнал остаётся видимым, просто не движется */
+  .sig path, .hero-wifi > *{animation:none !important;stroke-dashoffset:0;opacity:var(--hi);}
+  .hero__device .led-core{opacity:1;}
+  .hero__device .led-halo{opacity:.25;transform:scale(.9);}
+  .bar{transition:none;}
+  .blueprint.is-in *{animation:none !important;}
+  .blueprint .bp-led, .be-halo, .econ__board .stat__node, .node-led.is-blink,
+  .hero__device .led-core, .hero__device .led-halo{animation:none !important;}
+  .node-led{opacity:.5;}
+  .econ.is-pending .stat, .econ.is-pending .plot__head, .econ.is-pending .permo{opacity:1;}
+  .econ.is-in .stat, .econ.is-in .plot__head, .econ.is-in .permo{animation:none !important;}
+  .scheme:not(.is-live) g[stroke-dasharray] > path{opacity:1;}
+}

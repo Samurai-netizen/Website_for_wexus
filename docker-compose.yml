@@ -1,0 +1,46 @@
+# Запуск всей платформы одной командой (NFR-06):
+#   cp .env.example .env   # и задать пароли
+#   docker compose up --build
+# Сайт: http://localhost:8081, админ-панель: http://localhost:8081/admin
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: wexus
+      POSTGRES_USER: wexus
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?задай POSTGRES_PASSWORD в .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wexus -d wexus"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  api:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgres://wexus:${POSTGRES_PASSWORD}@db:5432/wexus?sslmode=disable
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?задай ADMIN_EMAIL в .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?задай ADMIN_PASSWORD в .env}
+      IP_HASH_SALT: ${IP_HASH_SALT:?задай IP_HASH_SALT в .env}
+      TRUST_PROXY: "true"
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    build: ./frontend
+    ports:
+      - "${WEB_PORT:-8081}:80"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  pgdata:
