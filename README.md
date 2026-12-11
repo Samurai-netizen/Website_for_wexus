@@ -1,6 +1,6 @@
 # Структура проекта
 
-
+``` text
 wexus-platform/
 ├── .github/
 │   └── workflows/ci.yml       — автоматический запуск проверок при push и pull request
@@ -55,3 +55,4 @@ wexus-platform/
 ├── .env.example              — пример файла с настройками
 ├── .gitignore                — список файлов, которые Git не должен отслеживать
 └── docker-compose.yml         — запуск frontend, backend и PostgreSQL вместе
+```
